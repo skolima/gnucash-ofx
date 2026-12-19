@@ -15,7 +15,7 @@ dependencies = [
     # notice. Bump deliberately, re-running the structural test in test_ofxout.py and the Windows
     # ofx-conformance check, rather than let a routine `uv sync` change the shape of every file
     # written.
-    "ofxstatement==0.9.3",
+    "ofxstatement==0.9.4",
     "httpx>=0.27",
     "python-dotenv>=1.0",
     "pyjwt[crypto]>=2.8",

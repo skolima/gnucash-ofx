@@ -167,6 +167,10 @@ This is what makes the change *packaging only*, in the literal sense.
 Two related facts about what `ofxstatement` 0.9.3 can emit at all:
 
 - Its `OfxWriter` has **no `CREDITCARDMSGSRSV1` path**. There is one message set in the writer.
+  *(Superseded 2026-12-19, [#67](https://github.com/skolima/gnucash-ofx/issues/67): 0.9.4 opens
+  `CREDITCARDMSGSRSV1` itself for `account_type == "CREDITCARD"`. Decision 2's grouping
+  requirement is unchanged and still unbuilt; what changed is that the upstream writer no longer
+  stops a card statement from being emitted — only `accttype_for()`'s refusal does.)*
 - `Statement.__init__` defaults `account_type="CHECKING"` and `build_statement` (`ofxout.py:247`)
   never overrides it. **Every file this project has ever written is `BANKMSGSRSV1` / `CHECKING`.**
 

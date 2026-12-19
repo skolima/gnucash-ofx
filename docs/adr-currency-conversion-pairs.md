@@ -28,7 +28,9 @@ own file because it also carries the rejected options and the per-decision reaso
       `ofxout.compose_conversion()` ([#27](https://github.com/skolima/gnucash-ofx/issues/27))
 - [ ] **5.** Deferred: emit `<ORIGCURRENCY><CURRATE><CURSYM>` alongside the annotation — not
       shipped; §8 measured it buys the primary consumer (GnuCash) nothing beyond what 1–4 already
-      give it
+      give it. The *cost* premise changed 2026-12-19
+      ([#67](https://github.com/skolima/gnucash-ofx/issues/67)): `ofxstatement` 0.9.4 writes the
+      tag correctly, so no writer override is needed — see the note under decision 5
 - [x] **6.** `FITID` untouched by pairing — pairing changes description text only
       ([#27](https://github.com/skolima/gnucash-ofx/issues/27))
 
@@ -94,7 +96,7 @@ So the rate exists in our data only as the **ratio of the two booked amounts**.
 | `<ORIGCURRENCY><CURRATE>1.15000<CURSYM>EUR` | 0 | `Amounts are in foreign currency: Yes` | `WRITEME: CURRATE (1.15000) is not supported by the TRANSACTION container`<br>`WRITEME: CURSYM (EUR) is not supported by the TRANSACTION container` |
 | `<CURRENCY>`, same children | 0 | `Amounts are in foreign currency: No` | same two `WRITEME`s |
 | `<ORIGCURRENCY><CURSYM>…<CURRATE>…` (wrong child order) | **1** | flag only; `CURRATE ()` **empty** | OpenSP `otherError` |
-| `<ORIG_CURRENCY>…` (what `ofxstatement` writes) | **1** | **nothing** | OpenSP `otherError`, `incoming_data should be empty! … data was lost: CURRENCY>` |
+| `<ORIG_CURRENCY>…` (what `ofxstatement` 0.9.3 wrote; fixed in 0.9.4) | **1** | **nothing** | OpenSP `otherError`, `incoming_data should be empty! … data was lost: CURRENCY>` |
 | unterminated `<CURRATE>`/`<CURSYM>` | 0 | flag only | same two `WRITEME`s |
 
 The rate and the symbol are **discarded**. The source says why: in
@@ -264,7 +266,10 @@ Kantor is about to become the high-volume case and currently emits no usable rat
 **Rejected outright** on §1–§3. Also note `ofxstatement`'s `OfxWriter.buildBankTransaction` writes
 `<ORIG_CURRENCY>` (wrong tag) with `CURSYM` before `CURRATE` (wrong order): using its own
 `StatementLine.orig_currency` field produces a file that fails to parse, exit 1 (§1, row 5). Its
-`Currency`/`orig_currency` support is unusable as shipped.
+`Currency`/`orig_currency` support is unusable as shipped. *(True of 0.9.3, the version measured.
+0.9.4 writes `ORIGCURRENCY` with `CURRATE` before `CURSYM` (read from its source, 2026-12-19) —
+the shape of §1 row 2, which parsed with the rate discarded. A 0.9.4-written file has not
+itself been run through libofx. The rejection rests on §1–§3 and is unaffected.)*
 
 ### C. Model conversions as OFX investment transactions
 
@@ -352,6 +357,15 @@ typing a number into the exchange-rate dialog (§4). **Accepted** — see below.
    confirms it buys the primary consumer exactly nothing. Not rejected — the file would be more
    honest with it, and `ofxtools` reads it — but it is a separate change with its own justification,
    not a rider on 1–4. Report the `<ORIG_CURRENCY>` tag bug upstream regardless.
+
+   *Superseded in part, 2026-12-19
+   ([#67](https://github.com/skolima/gnucash-ofx/issues/67)).* `ofxstatement` 0.9.4 emits
+   `ORIGCURRENCY` with `CURRATE` before `CURSYM` (read from the installed source), so the tag bug
+   is fixed upstream and the writer-override cost is gone; the precedents' "the correct field is
+   free" now applies here too. §8's "buys the primary consumer nothing" is untouched and is the
+   remaining reason this stays deferred. One new cost replaces the old one: 0.9.4 writes `CURRATE`
+   at 4 decimals and decision 3 quantizes to 6, so the tag would state a coarser rate than the
+   annotation beside it.
 
 6. **`FITID` is untouched**, as in the machine-reference decision. Pairing changes description text
    only; it must never influence transaction identity.

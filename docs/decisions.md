@@ -400,9 +400,15 @@ full measurement record stay in the ADR.
 
 **Deferred, not shipped: also emitting `<ORIGCURRENCY><CURRATE><CURSYM>`.** Measured end-to-end
 (§8) that the tag changes nothing for GnuCash's behaviour once the `NAME`/`MEMO` annotation is
-already there. Unlike the `MEMO` + `BANKACCTTO` and `CHECKNUM` + `REFNUM` precedents above, the
-"correct field" here is not free: `ofxstatement`'s own writer emits the wrong tag (`<ORIG_CURRENCY>`
-with reversed child order), so shipping this needs a writer override with no measured payoff. See
+already there — that half of the deferral stands, and is the whole of it now. The other half was
+cost: under `ofxstatement` 0.9.3 the "correct field" was not free, unlike the `MEMO` +
+`BANKACCTTO` and `CHECKNUM` + `REFNUM` precedents above, because the writer emitted the wrong tag
+(`<ORIG_CURRENCY>`, reversed child order) and shipping it needed a writer override. 0.9.4
+([#67](https://github.com/skolima/gnucash-ofx/issues/67); read from the installed source,
+2026-12-19) emits `ORIGCURRENCY` with `CURRATE` before `CURSYM`, so the override is no longer
+needed and "no measured payoff" is the only reason left. Trap for whoever reopens it: 0.9.4 writes
+`CURRATE` at **4** decimals while `conversions.py` quantizes the derived rate to **6**, so the tag
+would state a coarser rate than the annotation beside it. See
 `docs/adr-currency-conversion-pairs.md` decision 5 for what would justify reopening it.
 
 **Cost to reverse:** low. Nothing here touches `BANKID`, `ACCTID` or `FITID`, so no imported
@@ -1489,8 +1495,13 @@ it — `ofxstatement`'s `Statement.__init__` default, correct only because every
 [enable-banking.md](enable-banking.md#account-classification-cash_account_type-and-product)). A
 savings or card account linked tomorrow would have imported as a checking account, silently, in
 every file. `CARD` in particular is not a field change: a card statement belongs in
-`CREDITCARDMSGSRSV1`, a writer subclass that does not exist yet — and a guessed mapping is the
-silent, permanent version of exactly the error the refusal makes loud.
+`CREDITCARDMSGSRSV1`, which `_CombinedOfxWriter` cannot group alongside `BANKMSGSRSV1` — writer
+work that does not exist yet — and a guessed mapping is the silent, permanent version of exactly
+the error the refusal makes loud. (Until `ofxstatement` 0.9.4 the upstream writer had no card
+path at all and this read "a writer subclass that does not exist yet"; since
+[#67](https://github.com/skolima/gnucash-ofx/issues/67) upstream emits the block for a single
+statement and the missing piece is only the grouping, which makes the refusal *more*
+load-bearing, not less — see "`ofxstatement` is pinned exactly" below.)
 
 **Why the fallback rather than refusing on absence.** 8 of 24 accounts carry no stored type — all
 in the three v1-schema state files, a condition no fetch can fix, since only a re-link observes
@@ -1892,6 +1903,75 @@ none is needed until a finding appears.
 assertion reads its digits — and silently destroys the provenance work. That green-tests
 sweep is exactly what the AGENTS.md exception and the leak-check carve-out were written to stop;
 the label and those two gate documents are the only things defending the value.
+
+---
+
+## `ofxstatement` is pinned exactly, and a bump is a measured change
+
+**Decision.** `pyproject.toml` pins `ofxstatement` to one exact version
+([`adr-combined-ofx-file.md`](adr-combined-ofx-file.md) decision 3), and moving the pin is paid for
+with the two checks its comment names. [#67](https://github.com/skolima/gnucash-ofx/issues/67)
+moved it 0.9.3 → 0.9.4 on that basis. No logic in `src/` changed; one test and two comments did.
+
+**Why.** `_CombinedOfxWriter` subclasses `OfxWriter` and leans on behaviour that is not upstream's
+public contract, so a patch release can change the shape of every file written. 0.9.4 is the
+proof: a semver-patch bump that changed `DTSERVER`'s format, added a second message set, and
+changed what an empty statement serializes to.
+
+**What the 0.9.4 bump measured** (all 2026-12-19, synthetic statements only):
+
+- *Output equivalence.* The same statements — single, `--combine` of two, non-ASCII payee and
+  memo, a reference, a counterparty — serialized through `gnucash_ofx.ofxout` under each version
+  with `DTSERVER` masked: byte-identical for every non-empty statement.
+- *Windows libofx.* `ofxdump` 0.10.5 from the GnuCash-for-Windows build parsed a single-account
+  and a combined file written under 0.9.4: exit 0, folded ASCII intact, no complaint about
+  `DTSERVER`'s new form. Linux CI conformance passed as well.
+- *`DTSERVER` now carries milliseconds* whenever the clock's microsecond is non-zero, so two
+  writers built back to back differ by the clock alone. The N=1 byte-identity test failed on
+  nearly every run (on 0.9.3 it was latently flaky across a second boundary). 0.9.4 reads
+  `SOURCE_DATE_EPOCH` for the generation time and the test pins it; the convention is in
+  [AGENTS.md](../AGENTS.md#conventions).
+- *`DTSTART`/`DTEND`/`DTPOSTED` stay date-only*, but only because `_to_datetime` hands the writer
+  naive midnight datetimes. 0.9.4 shortens exactly that case and nothing else: a non-midnight or
+  timezone-aware value would start emitting a time, and an aware one a zone suffix.
+- *An empty statement with an end balance and end date now serializes* (0.9.3 wrote the signon
+  only). Unreachable: `write_account_ofx` and `write_combined_ofx` drop empty accounts before any
+  writer is built. It becomes reachable the day either stops doing that.
+- *`CREDITCARD` now selects `CREDITCARDMSGSRSV1`/`CCSTMTTRNRS`/`CCSTMTRS` inside
+  `buildBankTransactionList`.* `_SuppressedTreeBuilder` swallows only `BANKMSGSRSV1`, so a
+  `CREDITCARD` statement through `combine_statements` nests the card message set inside the bank
+  one (synthetic probe). Nothing emits that type — `accttype_for()` refuses `CARD` — which is now
+  the only thing holding the single-block assumption; the AGENTS.md `ACCTTYPE` bullet says so.
+- *`ORIGCURRENCY` is now spelled and ordered per the DTD* — see the deferred decision under
+  "Currency-conversion legs are paired" above.
+
+**Open and unaddressed, as of 2026-12-19.** Two hazards 0.9.4 introduced. Neither has a rule
+implemented, a test, or an issue; they are recorded so that the symptom is recognisable.
+
+- *A rounded amount is quoted on stderr.* `buildAmount` logs a `WARNING` naming the tag and the
+  full amount when rounding to 2 decimals changes it. `src/` configures no logging, so Python's
+  last-resort handler prints it — once per writer, so once per file, or once per `--combine`
+  run, on `TRNAMT` or `BALAMT`. `finite_decimal` rejects non-finite values but does not quantize,
+  so such an amount can reach the writer. The file's bytes are unchanged from 0.9.3, which
+  rounded silently; what is new is a real amount on the stderr users are asked to paste, against
+  the spirit of `finite_decimal`'s "never quotes the rejected value". Confirmed by synthetic
+  probe; not observed on real data — every measured amount has had exactly two decimals
+  ([`adr-input-hardening.md`](adr-input-hardening.md)). Revisit when an amount with more is seen.
+- *A malformed `SOURCE_DATE_EPOCH` aborts the write step.* Empty or non-digit, it raises
+  `ValueError` from `OfxWriter.__init__` — inside the write loop, which has no per-account guard,
+  and after coverage advanced at the mapping step. The result is a traceback, the remaining banks
+  lose their files, and the ledger claims days no file carries: the failure shape
+  `validate_raw_fields` was placed at the mapping step to prevent, arriving from the environment
+  instead of the wire. `config.load_env` loads `.env` into the environment, so the variable can
+  come from there. Recovery is an explicit `--from` over the lost days — the default resume
+  starts from a ledger that already claims them — and the cache still holds what was fetched. A
+  *valid* value is not a failure but is not free either: it freezes `DTSERVER` in every real file.
+
+**Cost to change.** Reverting to 0.9.3 changes no identity field and no non-empty statement's
+bytes beyond `DTSERVER`; the test's `SOURCE_DATE_EPOCH` pin becomes a no-op there and the
+comparison returns to latently flaky. Bumping past 0.9.4 costs the two checks again, and the
+list above is what to diff the next release against: each item is an assumption of this project
+that a patch release moved.
 
 ---
 

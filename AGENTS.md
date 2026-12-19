@@ -67,7 +67,10 @@ than concluding it is missing:
   number links somewhere plausible rather than nowhere, and nothing looks broken.
 - **TDD.** For every fetcher/mapper: write a failing test from a sanitized sample JSON fixture
   asserting the normalized `Txn` and the resulting OFX (parsed with `ofxtools.OFXTree`), then
-  implement to green, then refactor. No live API calls in tests — use recorded fixtures.
+  implement to green, then refactor. No live API calls in tests — use recorded fixtures. A test
+  comparing two writer outputs byte-for-byte sets `SOURCE_DATE_EPOCH` first (`monkeypatch.setenv`):
+  every `OfxWriter` stamps its own `DTSERVER`, to the millisecond since `ofxstatement` 0.9.4, so
+  an unpinned comparison is of two clock readings and fails on nearly every run.
 - **Not every invariant below has a test, but every test that pins one says so.**
   `tests/test_invariants.py` holds the manifest: which bullets are machine-checked and which test
   enforces each. Adding a new invariant? Check whether it belongs in that manifest too, rather than
@@ -346,7 +349,12 @@ ADR, and approving a live probe.
   is spent, in fetch and `--dry-run` alike — siblings still ship and still keep their
   disambiguated names. `Account` carries the bank's raw value, never the mapped OFX word, and the
   refusal is what keeps `_CombinedOfxWriter`'s single `BANKMSGSRSV1` block correct
-  (docs/adr-accttype-mapping.md).
+  (docs/adr-accttype-mapping.md). **Do not map `CARD` → `CREDITCARD` until `_CombinedOfxWriter`
+  groups statements by message set.** Since `ofxstatement` 0.9.4 the upstream writer opens
+  `CREDITCARDMSGSRSV1` itself for that `account_type`, so the mapping looks finished — the
+  per-account file is well-formed — while `--combine` nests the card message set inside
+  `BANKMSGSRSV1`, a malformed file, and no test mentions `CREDITCARD` to catch it (synthetic
+  probe, 2026-12-19; docs/decisions.md, "`ofxstatement` is pinned exactly").
 - **A currency string entering from ASPSP JSON, or read back from persisted state, is never
   trusted as fact without `currency_or_none()`.** ISO 4217's `"XXX"` ("no currency") has been
   observed live for a real account (`POST /sessions`, Alior, 2026-08-10); it is a non-empty

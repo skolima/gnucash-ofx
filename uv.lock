@@ -276,7 +276,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
-    { name = "ofxstatement", specifier = "==0.9.3" },
+    { name = "ofxstatement", specifier = "==0.9.4" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8" },
     { name = "python-dotenv", specifier = ">=1.0" },
 ]
@@ -460,14 +460,14 @@ wheels = [
 
 [[package]]
 name = "ofxstatement"
-version = "0.9.3"
+version = "0.9.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "platformdirs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2c/0f/57ed99ca5993c7551c99ff1f81b89236c60d9bdd8054e3119a6285828ef3/ofxstatement-0.9.3.tar.gz", hash = "sha256:e56f0bdaad75057bc3e091d8983b7c61aa2f71a5e22afc8164ce5238e777a73e", size = 84086, upload-time = "2025-09-10T19:20:15.621Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/b6/ce5c8b89d1c9c5356e789608dff424e82e607f9b516a7f0a79041b0a7212/ofxstatement-0.9.4.tar.gz", hash = "sha256:d6593436f7520e35a2ef65053456d2e8c04eb06391f2f1f9eade46f8ea7d52af", size = 103715, upload-time = "2026-12-05T21:41:17.47Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/0e/59387b29b748330b8f5c5f80be35f0d11e4db60470c29490c94ba3d47807/ofxstatement-0.9.3-py3-none-any.whl", hash = "sha256:092285583f5d1784ddccf1f1b8427ed39839ea67d76a7ea65ec0af52edfe9a59", size = 53383, upload-time = "2025-09-10T19:20:13.912Z" },
+    { url = "https://files.pythonhosted.org/packages/57/6d/6d7d1f810c0351bef1c1049ba1d0882944ec070177b31c902112344cb53d/ofxstatement-0.9.4-py3-none-any.whl", hash = "sha256:5979a122b6a58f1a97a8d0ebf259d9864155b8676b800706b52d8dbd93b5e2b3", size = 59876, upload-time = "2026-12-05T21:41:15.808Z" },
 ]
 
 [[package]]

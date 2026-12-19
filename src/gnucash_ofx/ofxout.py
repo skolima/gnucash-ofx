@@ -357,7 +357,8 @@ _ACCTTYPE_FOR_CASH_ACCOUNT_TYPE = {"CACC": "CHECKING", "SVGS": "SAVINGS"}
 
 # Documented types the bank message set cannot carry. CARD in particular is not a field change:
 # a card statement belongs in CREDITCARDMSGSRSV1 (whose CCACCTFROM has no ACCTTYPE element), and
-# ofxstatement's OfxWriter has no such path — that is a future writer subclass, not a mapping.
+# _CombinedOfxWriter cannot group a second message set — that is future writer work, not a
+# mapping, even though ofxstatement 0.9.4 can emit the block for a single statement.
 _UNCARRYABLE_CASH_ACCOUNT_TYPES = {"CARD", "CASH", "LOAN"}
 
 
@@ -565,11 +566,13 @@ class _CombinedOfxWriter(OfxWriter):
 
     invariant: this project only ever emits bank-message-set (``BANKMSGSRSV1``) statements —
     ``accttype_for()`` maps every account onto ``CHECKING`` or ``SAVINGS``, both of which live in
-    that one message set, and refuses any type that would need another (``ofxstatement``'s
-    ``OfxWriter`` has no ``CREDITCARDMSGSRSV1`` path to emit one anyway) — so one message-set
-    block is always correct here. A second message-set type (a future card-statement writer)
-    would need a second block, grouped by type; there is deliberately no such grouping machinery
-    yet, because the refusal keeps there being nothing to group. AGENTS.md#invariants
+    that one message set, and refuses any type that would need another — so one message-set
+    block is always correct here. Since ``ofxstatement`` 0.9.4 the refusal is the only thing
+    holding that: ``buildBankTransactionList`` opens ``CREDITCARDMSGSRSV1`` itself for an
+    ``account_type`` of ``CREDITCARD``, which the suppression below would not swallow. A second
+    message-set type (a future card-statement writer) would need a second block, grouped by
+    type; there is deliberately no such grouping machinery yet, because the refusal keeps there
+    being nothing to group. AGENTS.md#invariants
     """
 
     def __init__(self, statements: Sequence[Statement]) -> None:

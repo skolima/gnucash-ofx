@@ -784,8 +784,14 @@ def _statement(bank_key: str, account_id: str, currency: str) -> object:
     return build_statement(account, [txn], PERIOD_START, PERIOD_END)
 
 
-def test_combine_statements_at_n1_is_byte_identical_to_statement_to_ofx() -> None:
+def test_combine_statements_at_n1_is_byte_identical_to_statement_to_ofx(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """docs/adr-combined-ofx-file.md decision 3: the flag must degrade exactly at N=1."""
+    # Each writer stamps its own DTSERVER, and since ofxstatement 0.9.4 that carries milliseconds,
+    # so two writers built back to back differ by the clock alone. Pin the generation time — the
+    # claim under test is about the statements, not about when each writer was constructed.
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1778400000")
     stmt = _statement("alior", "PL111", "PLN")
     assert combine_statements([stmt]) == statement_to_ofx(stmt)
 
